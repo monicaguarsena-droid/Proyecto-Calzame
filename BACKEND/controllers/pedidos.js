@@ -22,7 +22,14 @@ import { obtenerTokensAdministradores } from '../modelos/user.js';
 import messaging from '../config/firebase.js';
 
 // Estados que puede tener un pedido (la tienda solo entrega en el local)
-export const ESTADOS_PEDIDO = ['Pendiente', 'Listo para recoger', 'Entregado', 'Cancelado'];
+export const ESTADOS_PEDIDO = [
+    'Pendiente',
+    'Pago recibido',
+    'Pago no recibido',
+    'Listo para recoger',
+    'Entregado',
+    'Cancelado'
+];
 
 const soloDigitos = (valor) => String(valor ?? '').replace(/\D/g, '');
 
@@ -49,52 +56,54 @@ const imagenPara = (producto, color) => {
     return coincide?.imagenUrl || producto.Imagen || '';
 };
 
-const notificarStockBajo = async (productos) => {
-    const productosBajos = productos.filter(
-        (producto) => Number(producto.stockAnterior) >= 4 && Number(producto.stock) < 4
-    );
-    if (productosBajos.length === 0) return;
-
+const notificarAdministradores = async (mensaje) => {
     try {
         const { data: administradores, error } = await obtenerTokensAdministradores();
         if (error) {
-            console.error('❌ Stock bajo: no se pudieron consultar los administradores', error);
+            console.error('❌ Notificaciones: no se pudieron consultar los administradores', error);
             return;
         }
-
         const tokens = [...new Set(
             (administradores ?? [])
                 .map((administrador) => administrador.fcm_token)
                 .filter((token) => typeof token === 'string' && token.length > 0)
         )];
         if (tokens.length === 0) {
-            console.warn('⚠️ Stock bajo: no hay administradores con notificaciones activas');
+            console.warn('⚠️ Notificaciones: no hay administradores con notificaciones activas');
             return;
         }
 
-        for (const producto of productosBajos) {
-            const resultados = await Promise.allSettled(
-                tokens.map((token) => messaging.send({
-                    notification: {
-                        title: `Stock bajo: ${producto.nombre}`,
-                        body: `Quedan ${producto.stock} pares de este calzado.`
-                    },
-                    data: {
-                        tipo: 'stock_bajo',
-                        productoId: String(producto.id),
-                        ruta: '/admin/inventario'
-                    },
-                    token
-                }))
-            );
-            for (const resultado of resultados) {
-                if (resultado.status === 'rejected') {
-                    console.error('❌ Stock bajo: no se pudo enviar una notificación', resultado.reason);
-                }
+        const resultados = await Promise.allSettled(
+            tokens.map((token) => messaging.send({ ...mensaje, token }))
+        );
+        for (const resultado of resultados) {
+            if (resultado.status === 'rejected') {
+                console.error('❌ Notificaciones: no se pudo enviar un aviso al administrador', resultado.reason);
             }
         }
     } catch (error) {
-        console.error('❌ Stock bajo: error al notificar a los administradores', error);
+        console.error('❌ Notificaciones: error al avisar a los administradores', error);
+    }
+};
+
+const notificarStockBajo = async (productos) => {
+    const productosBajos = productos.filter(
+        (producto) => Number(producto.stockAnterior) >= 3 && Number(producto.stock) < 3
+    );
+    if (productosBajos.length === 0) return;
+
+    for (const producto of productosBajos) {
+        await notificarAdministradores({
+            notification: {
+                title: `Stock bajo: ${producto.nombre}`,
+                body: `Quedan ${producto.stock} pares de este calzado.`
+            },
+            data: {
+                tipo: 'stock_bajo',
+                productoId: String(producto.id),
+                ruta: '/admin/inventario'
+            }
+        });
     }
 };
 
@@ -106,6 +115,8 @@ const notificarClientePedido = async (token, pedidoId, estado, nuevoPedido = fal
 
     const mensajesPorEstado = {
         'Pendiente': 'Hemos recibido tu pedido y pronto comenzaremos a prepararlo.',
+        'Pago recibido': 'Confirmamos que recibimos el pago de tu pedido.',
+        'Pago no recibido': 'Aún no hemos recibido el pago de tu pedido.',
         'Listo para recoger': 'Tu pedido está listo para recoger.',
         'Entregado': 'Tu pedido ha sido entregado.',
         'Cancelado': 'Tu pedido fue cancelado.'
@@ -259,21 +270,26 @@ export const postPedido = async (req, res) => {
         const productosPorId = new Map((productos ?? []).map((p) => [String(p.id), p]));
         let ofertasActivas;
         try {
-            ofertasActivas = await OfertaModel.getActivasPorProductos(productoIds);
+            ofertasActivas = await OfertaModel.getActivasPorProductos(productos ?? []);
         } catch (error) {
             console.error('❌ Pedido: error leyendo las ofertas activas', error);
             return res.status(500).json({ error: 'Error al consultar los descuentos', detalle: error.message });
         }
         const descuentosPorProducto = new Map();
-        for (const oferta of ofertasActivas) {
-            const descuento = parsearDescuento(oferta.descuento);
-            const productoId = String(oferta.producto_id);
-            if (
-                descuento !== null &&
-                descuento > (descuentosPorProducto.get(productoId) ?? 0)
-            ) {
-                descuentosPorProducto.set(productoId, descuento);
-            }
+        for (const producto of productos ?? []) {
+            const tipoCalzado = String(producto.TipoCalzado ?? '').trim().toLowerCase();
+            const descuentos = (ofertasActivas ?? [])
+                .filter((oferta) =>
+                    String(oferta.producto_id) === String(producto.id) ||
+                    (tipoCalzado &&
+                        String(oferta.tipo_calzado ?? '').trim().toLowerCase() === tipoCalzado)
+                )
+                .map((oferta) => parsearDescuento(oferta.descuento))
+                .filter((descuento) => descuento !== null);
+            descuentosPorProducto.set(
+                String(producto.id),
+                descuentos.length ? Math.max(...descuentos) : 0
+            );
         }
 
         const lineas = [];
@@ -367,6 +383,18 @@ export const postPedido = async (req, res) => {
         }
 
         await notificarStockBajo(resultadoStock.productos ?? []);
+
+        void notificarAdministradores({
+            notification: {
+                title: `Nueva compra · Pedido #${pedido.id}`,
+                body: `${usuario.nombre || 'Un cliente'} realizó una compra por $${total}.`
+            },
+            data: {
+                tipo: 'nueva_compra',
+                pedidoId: String(pedido.id),
+                ruta: '/admin/pedidos'
+            }
+        });
 
         void notificarClientePedido(
             usuario.fcm_token,
@@ -497,7 +525,7 @@ export const putEstadoPedido = async (req, res) => {
             if (errorUsuario) {
                 console.error(`❌ Pedido #${id}: no se pudo consultar el token FCM`, errorUsuario);
             } else {
-                void notificarClientePedido(usuario?.fcm_token, id, estado);
+                await notificarClientePedido(usuario?.fcm_token, id, estado);
             }
         }
 

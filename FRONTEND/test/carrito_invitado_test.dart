@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/pantallas/carrito.dart';
+import 'package:frontend/models/productoModel.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -55,6 +56,51 @@ void main() {
 
     await CarritoService.vaciar();
     expect(CarritoService.itemsCarrito, isEmpty);
+  });
+
+  test('no permite agregar más pares que el stock disponible', () async {
+    final producto = ProductoModel(
+      id: '42',
+      nombre: 'Sandalia',
+      categoria: 'Dama',
+      precio: 25000,
+      stock: 1,
+      descripcion: '',
+      tallas: ['37'],
+      imagenes: const [],
+      colores: const [],
+    );
+
+    await CarritoService.agregarProducto(
+      productoId: producto.id,
+      imagen: '',
+      titulo: producto.nombre,
+      subtitulo: 'Dama',
+      precioStr: '25000',
+      talla: '37',
+      producto: producto,
+    );
+
+    await expectLater(
+      CarritoService.agregarProducto(
+        productoId: producto.id,
+        imagen: '',
+        titulo: producto.nombre,
+        subtitulo: 'Dama',
+        precioStr: '25000',
+        talla: '37',
+        producto: producto,
+      ),
+      throwsA(isA<Exception>()),
+    );
+    await expectLater(
+      CarritoService.actualizarCantidad(
+        CarritoService.itemsCarrito.single,
+        2,
+      ),
+      throwsA(isA<Exception>()),
+    );
+    expect(CarritoService.itemsCarrito.single.cantidad, 1);
   });
 
   testWidgets('pide iniciar sesión al confirmar una compra invitada', (

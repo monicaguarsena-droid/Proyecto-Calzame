@@ -57,7 +57,7 @@ class CarritoService {
   static bool _carritoInvitado = false;
   static int _siguienteIdInvitado = 0;
   static final Map<String, _ItemInvitadoSincronizado>
-      _itemsInvitadosSincronizados = {};
+  _itemsInvitadosSincronizados = {};
 
   static void _iniciarCarritoInvitado() {
     if (_carritoInvitado) return;
@@ -68,6 +68,30 @@ class CarritoService {
 
   static bool _mismaVariante(ItemCarrito a, ItemCarrito b) =>
       a.productoId == b.productoId && a.talla == b.talla && a.color == b.color;
+
+  static int _cantidadProductoEnCarrito(String productoId) => itemsCarrito
+      .where((item) => item.productoId == productoId)
+      .fold(0, (total, item) => total + item.cantidad);
+
+  static bool puedeIncrementar(ItemCarrito item) =>
+      item.producto == null ||
+      _cantidadProductoEnCarrito(item.productoId) < item.producto!.stock;
+
+  static void _validarStockLocal(ProductoModel? producto, int cantidadNueva) {
+    if (producto == null) return;
+    final cantidadEnCarrito = _cantidadProductoEnCarrito(producto.id);
+    if (producto.stock <= 0) {
+      throw Exception('Este producto está agotado.');
+    }
+    if (cantidadEnCarrito + cantidadNueva > producto.stock) {
+      final disponible = producto.stock - cantidadEnCarrito;
+      throw Exception(
+        disponible > 0
+            ? 'Solo quedan $disponible pares disponibles.'
+            : 'Ya agregaste al carrito todo el stock disponible.',
+      );
+    }
+  }
 
   /// Foto del color que el cliente eligió; si no existe, la principal.
   static String _imagenParaColor(ProductoModel? producto, String color) {
@@ -138,7 +162,11 @@ class CarritoService {
       final producto = productosPorId[productoId];
       final color = registro['color']?.toString() ?? 'Único';
       final precioOriginal = _aDouble(producto?.precio ?? registro['precio']);
-      final descuento = _descuentoActivo(productoId, ofertas);
+      final descuento = _descuentoActivo(
+        productoId,
+        producto?.tipoCalzado ?? '',
+        ofertas,
+      );
       final precio = descuento == 0
           ? precioOriginal
           : (precioOriginal * (100 - descuento) / 100).roundToDouble();
@@ -232,11 +260,20 @@ class CarritoService {
     return double.tryParse(valor?.toString() ?? '') ?? 0;
   }
 
-  static int _descuentoActivo(String productoId, List ofertas) {
+  static int _descuentoActivo(
+    String productoId,
+    String tipoCalzado,
+    List ofertas,
+  ) {
     var mayorDescuento = 0;
     for (final oferta in ofertas) {
+      final coincideProducto = oferta['producto_id']?.toString() == productoId;
+      final coincideTipo =
+          tipoCalzado.trim().isNotEmpty &&
+          oferta['tipo_calzado']?.toString().trim().toLowerCase() ==
+              tipoCalzado.trim().toLowerCase();
       if (oferta['estado']?.toString().toLowerCase() != 'activo' ||
-          oferta['producto_id']?.toString() != productoId) {
+          (!coincideProducto && !coincideTipo)) {
         continue;
       }
 
@@ -274,6 +311,7 @@ class CarritoService {
     final sessionHeaders = await _headersSiSesion();
     if (sessionHeaders == null) {
       _iniciarCarritoInvitado();
+      _validarStockLocal(producto, 1);
       final existente = itemsCarrito.where(
         (item) =>
             item.productoId == productoId &&
@@ -366,6 +404,23 @@ class CarritoService {
     final headers = await _headersSiSesion();
     if (headers == null) {
       _iniciarCarritoInvitado();
+      final cantidadDeOtrosItems = itemsCarrito
+          .where(
+            (actual) =>
+                actual.productoId == item.productoId && actual.id != item.id,
+          )
+          .fold(0, (total, actual) => total + actual.cantidad);
+      if (cantidad > item.cantidad &&
+          item.producto != null &&
+          (item.producto!.stock <= 0 ||
+              cantidadDeOtrosItems + cantidad > item.producto!.stock)) {
+        final disponible = item.producto!.stock - cantidadDeOtrosItems;
+        throw Exception(
+          disponible > 0
+              ? 'Solo quedan $disponible pares disponibles.'
+              : 'Ya agregaste al carrito todo el stock disponible.',
+        );
+      }
       item.cantidad = cantidad;
       return;
     }
@@ -479,9 +534,8 @@ class CarritoService {
 
   static String _mensajeError(dynamic body, int statusCode) {
     if (body is Map<String, dynamic>) {
-      final mensaje =
-          (body['error'] ?? body['message'] ?? 'Error del servidor')
-              .toString();
+      final mensaje = (body['error'] ?? body['message'] ?? 'Error del servidor')
+          .toString();
       final detalle = body['detalle']?.toString() ?? '';
       return detalle.isNotEmpty ? '$mensaje: $detalle' : mensaje;
     }

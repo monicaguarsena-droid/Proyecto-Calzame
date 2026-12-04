@@ -6,6 +6,7 @@ import 'package:frontend/pantallas/carrito.dart';
 import 'package:frontend/pantallas/favoritos.dart';
 import 'package:frontend/pantallas/perfil.dart';
 import 'package:frontend/pantallas/pedido.dart';
+import 'package:frontend/servicios/configuracion_tienda_service.dart';
 import 'package:frontend/servicios/pedido_service.dart';
 import 'package:frontend/servicios/perfil_service.dart';
 import 'package:image_picker/image_picker.dart';
@@ -31,13 +32,41 @@ class _CompraScreenState extends State<CompraScreen> {
   String _cedula = '';
   String _telefono = '';
   bool _cargandoDatos = true;
-  final String _puntoRecogida =
-      'Calzado Mar&paz - Calle Principal #12-34, Garzón, Huila';
+  String _puntoRecogida = '';
+  bool _cargandoTienda = true;
+  String? _errorTienda;
 
   @override
   void initState() {
     super.initState();
     _cargarDatosUsuario();
+    _cargarDatosTienda();
+  }
+
+  Future<void> _cargarDatosTienda() async {
+    try {
+      final tienda = await ConfiguracionTiendaService.cargar();
+      if (!mounted) return;
+      setState(() {
+        _puntoRecogida = '${tienda.nombre} - ${tienda.direccion}';
+        _cargandoTienda = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _errorTienda = 'No se pudo cargar la dirección de la tienda: $error';
+        _cargandoTienda = false;
+      });
+    }
+  }
+
+  String get _textoPuntoRecogida {
+    if (_cargandoTienda) return 'Cargando dirección de la tienda...';
+    if (_errorTienda != null) return _errorTienda!;
+    if (_puntoRecogida.trim().isEmpty) {
+      return 'La dirección de la tienda no está configurada.';
+    }
+    return _puntoRecogida;
   }
 
   Future<void> _cargarDatosUsuario() async {
@@ -312,6 +341,21 @@ class _CompraScreenState extends State<CompraScreen> {
   }
 
   Future<void> _procesarCompra() async {
+    if (_cargandoTienda || _puntoRecogida.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _cargandoTienda
+                ? 'Espera a que se cargue la dirección de la tienda.'
+                : _errorTienda ??
+                      'La dirección de la tienda no está configurada.',
+          ),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
     final comprobantePath = await _mostrarPagoQr();
     if (comprobantePath == null || !mounted) return;
 
@@ -634,7 +678,7 @@ class _CompraScreenState extends State<CompraScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                _puntoRecogida,
+                _textoPuntoRecogida,
                 style: const TextStyle(fontSize: 12, color: Color(0xFF4A4A4A)),
               ),
               const Padding(

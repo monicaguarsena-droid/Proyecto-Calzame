@@ -504,15 +504,26 @@ class _CarritoScreenState extends State<CarritoScreen> {
                           ),
                         ),
                         InkWell(
-                          onTap: () =>
-                              _cambiarCantidad(item, item.cantidad + 1),
+                          onTap: CarritoService.puedeIncrementar(item)
+                              ? () => _cambiarCantidad(item, item.cantidad + 1)
+                              : null,
                           child: Container(
                             padding: const EdgeInsets.all(5),
                             decoration: BoxDecoration(
-                              border: Border.all(color: ColoresApp.border),
+                              border: Border.all(
+                                color: CarritoService.puedeIncrementar(item)
+                                    ? ColoresApp.border
+                                    : Colors.grey.shade300,
+                              ),
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: const Icon(Icons.add, size: 13),
+                            child: Icon(
+                              Icons.add,
+                              size: 13,
+                              color: CarritoService.puedeIncrementar(item)
+                                  ? null
+                                  : Colors.grey,
+                            ),
                           ),
                         ),
                       ],

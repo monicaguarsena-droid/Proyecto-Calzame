@@ -57,11 +57,14 @@ class _HomeState extends State<Home> {
     super.initState();
     _cargarNombreUsuario();
     _ofertasFuture = OfertasService.listar().then((value) => value.cast());
-    _tiposCalzadoFuture = CategoriaService.listar().then((value) => value.cast());
+    _tiposCalzadoFuture = CategoriaService.listar().then(
+      (value) => value.cast(),
+    );
     _productosFuture = _productoService.obtenerProductos();
 
     _inicializarNotificacionesFCM();
   }
+
   // Método para pedir permisos y obtener el token de notificaciones FCM
   Future<void> _inicializarNotificacionesFCM() async {
     FirebaseMessaging messaging = FirebaseMessaging.instance;
@@ -84,10 +87,7 @@ class _HomeState extends State<Home> {
             final response = await http.post(
               Uri.parse('${ApiConfig.baseUrl}/usuarios/actualizar-token'),
               headers: {'Content-Type': 'application/json'},
-              body: jsonEncode({
-                'email': emailUsuario,
-                'fcm_token': token,
-              }),
+              body: jsonEncode({'email': emailUsuario, 'fcm_token': token}),
             );
             if (response.statusCode == 200) {
               print('Token FCM vinculado al usuario en Supabase con éxito.');
@@ -157,12 +157,12 @@ class _HomeState extends State<Home> {
         );
     final maxLeft =
         (scaffoldRenderObject.size.width - botonRenderObject.size.width)
-        .clamp(0.0, scaffoldRenderObject.size.width)
-        .toDouble();
+            .clamp(0.0, scaffoldRenderObject.size.width)
+            .toDouble();
     final maxTop =
         (scaffoldRenderObject.size.height - botonRenderObject.size.height)
-        .clamp(0.0, scaffoldRenderObject.size.height)
-        .toDouble();
+            .clamp(0.0, scaffoldRenderObject.size.height)
+            .toDouble();
 
     setState(() {
       _posicionAsistente = Offset(
@@ -205,7 +205,9 @@ class _HomeState extends State<Home> {
     _cargarNombreUsuario();
     setState(() {
       _ofertasFuture = OfertasService.listar().then((value) => value.cast());
-      _tiposCalzadoFuture = CategoriaService.listar().then((value) => value.cast());
+      _tiposCalzadoFuture = CategoriaService.listar().then(
+        (value) => value.cast(),
+      );
       _productosFuture = _productoService.obtenerProductos();
     });
     try {
@@ -243,13 +245,23 @@ class _HomeState extends State<Home> {
                 'Escoge tu Categoría',
                 _fila(context, const [
                   _Cat(Icons.woman_outlined, 'Damas', 'Zapatos y sandalias'),
-                  _Cat(Icons.man_outlined, 'Caballeros', 'Estilo urbano y formal'),
-                  _Cat(Icons.child_care_outlined, 'Niñas', 'Colecciones infantiles'),
+                  _Cat(
+                    Icons.man_outlined,
+                    'Caballeros',
+                    'Estilo urbano y formal',
+                  ),
+                  _Cat(
+                    Icons.child_care_outlined,
+                    'Niñas',
+                    'Colecciones infantiles',
+                  ),
                 ]),
                 verTodoOnTap: () {
                   Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (context) => const TodosProductosScreen()),
+                    MaterialPageRoute(
+                      builder: (context) => const TodosProductosScreen(),
+                    ),
                   );
                 },
               ),
@@ -259,7 +271,9 @@ class _HomeState extends State<Home> {
                 verTodoOnTap: () {
                   Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (context) => const TodosProductosScreen()),
+                    MaterialPageRoute(
+                      builder: (context) => const TodosProductosScreen(),
+                    ),
                   );
                 },
               ),
@@ -269,7 +283,9 @@ class _HomeState extends State<Home> {
                 verTodoOnTap: () {
                   Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (context) => const TodosProductosScreen()),
+                    MaterialPageRoute(
+                      builder: (context) => const TodosProductosScreen(),
+                    ),
                   );
                 },
               ),
@@ -277,8 +293,9 @@ class _HomeState extends State<Home> {
           ),
         ),
       ),
-      floatingActionButtonLocation:
-          _PosicionFlotanteAsistente(_posicionAsistente),
+      floatingActionButtonLocation: _PosicionFlotanteAsistente(
+        _posicionAsistente,
+      ),
       floatingActionButton: GestureDetector(
         key: _asistenteBotonKey,
         onPanStart: _iniciarArrastreAsistente,
@@ -328,17 +345,29 @@ class _HomeState extends State<Home> {
             MaterialPageRoute(builder: (context) => const FavoritosScreen()),
           );
         },
-        child: const _Circ(Icons.favorite_border, size: 40, bg: Colors.white24, fg: Colors.white),
+        child: const _Circ(
+          Icons.favorite_border,
+          size: 40,
+          bg: Colors.white24,
+          fg: Colors.white,
+        ),
       ),
       const SizedBox(width: 8),
       GestureDetector(
         onTap: () {
           Navigator.push(
             context,
-            MaterialPageRoute(builder: (context) => const ManualUsuarioScreen()),
+            MaterialPageRoute(
+              builder: (context) => const ManualUsuarioScreen(),
+            ),
           );
         },
-        child: const _Circ(Icons.help_outline_rounded, size: 40, bg: Colors.white24, fg: Colors.white),
+        child: const _Circ(
+          Icons.help_outline_rounded,
+          size: 40,
+          bg: Colors.white24,
+          fg: Colors.white,
+        ),
       ),
     ],
   );
@@ -404,10 +433,15 @@ class _HomeState extends State<Home> {
       onTap: () => Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (context) => TodosProductosScreen(categoriaSeleccionada: nombre),
+          builder: (context) =>
+              TodosProductosScreen(categoriaSeleccionada: nombre),
         ),
       ),
-      child: _TipoCalzadoCard(titulo: nombre, subtitulo: descripcion, imagenUrl: imagen),
+      child: _TipoCalzadoCard(
+        titulo: nombre,
+        subtitulo: descripcion,
+        imagenUrl: imagen,
+      ),
     );
   }
 
@@ -416,7 +450,10 @@ class _HomeState extends State<Home> {
       future: _productosFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const SizedBox(height: 170, child: Center(child: CircularProgressIndicator()));
+          return const SizedBox(
+            height: 170,
+            child: Center(child: CircularProgressIndicator()),
+          );
         }
         final productos = (snapshot.data ?? []).take(2).toList();
         if (productos.isEmpty) {
@@ -452,7 +489,8 @@ class _HomeState extends State<Home> {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) => DetalleProductoScreen(producto: productos[i]),
+                        builder: (context) =>
+                            DetalleProductoScreen(producto: productos[i]),
                       ),
                     );
                   },
@@ -471,7 +509,11 @@ class _HomeState extends State<Home> {
     );
   }
 
-  Widget _seccion(String titulo, Widget hijo, {required VoidCallback verTodoOnTap}) => Padding(
+  Widget _seccion(
+    String titulo,
+    Widget hijo, {
+    required VoidCallback verTodoOnTap,
+  }) => Padding(
     padding: const EdgeInsets.only(top: 18),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -481,7 +523,11 @@ class _HomeState extends State<Home> {
             Expanded(
               child: Text(
                 titulo,
-                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: ColoresApp.primary),
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: ColoresApp.primary,
+                ),
               ),
             ),
           ],
@@ -500,11 +546,22 @@ class _HomeState extends State<Home> {
           child: GestureDetector(
             onTap: () {
               if (i == 0) {
-                Navigator.push(context, MaterialPageRoute(builder: (context) => const CategoriaDama()));
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const CategoriaDama(),
+                  ),
+                );
               } else if (i == 1) {
-                Navigator.push(context, MaterialPageRoute(builder: (_) => const CategoriaCaballero()));
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const CategoriaCaballero()),
+                );
               } else if (i == 2) {
-                Navigator.push(context, MaterialPageRoute(builder: (_) => const CategoriaInfantil()));
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const CategoriaInfantil()),
+                );
               }
             },
             child: items[i],
@@ -542,9 +599,7 @@ class _HomeState extends State<Home> {
                       i == 1
                           ? Badge(
                               isLabelVisible: CarritoService.cantidadTotal > 0,
-                              label: Text(
-                                '${CarritoService.cantidadTotal}',
-                              ),
+                              label: Text('${CarritoService.cantidadTotal}'),
                               backgroundColor: ColoresApp.primary,
                               textColor: Colors.white,
                               child: Icon(
@@ -567,8 +622,12 @@ class _HomeState extends State<Home> {
                         items[i].$3,
                         style: TextStyle(
                           fontSize: 11,
-                          fontWeight: _tab == i ? FontWeight.w700 : FontWeight.w400,
-                          color: _tab == i ? ColoresApp.primary : ColoresApp.textSecondary,
+                          fontWeight: _tab == i
+                              ? FontWeight.w700
+                              : FontWeight.w400,
+                          color: _tab == i
+                              ? ColoresApp.primary
+                              : ColoresApp.textSecondary,
                         ),
                       ),
                     ],
@@ -647,7 +706,8 @@ class _BannerAnimadoEleganteState extends State<_BannerAnimadoElegante> {
               children: [
                 PageView.builder(
                   controller: _pageController,
-                  onPageChanged: (index) => setState(() => _paginaActual = index),
+                  onPageChanged: (index) =>
+                      setState(() => _paginaActual = index),
                   itemCount: _promociones.length,
                   itemBuilder: (context, index) {
                     final promo = _promociones[index];
@@ -669,7 +729,11 @@ class _BannerAnimadoEleganteState extends State<_BannerAnimadoElegante> {
                         Container(
                           decoration: const BoxDecoration(
                             gradient: LinearGradient(
-                              colors: [Colors.black54, Colors.black26, Colors.black45],
+                              colors: [
+                                Colors.black54,
+                                Colors.black26,
+                                Colors.black45,
+                              ],
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
                             ),
@@ -746,7 +810,9 @@ class _BannerAnimadoEleganteState extends State<_BannerAnimadoElegante> {
                           height: 6,
                           width: _paginaActual == index ? 18 : 6,
                           decoration: BoxDecoration(
-                            color: _paginaActual == index ? Colors.white : Colors.white38,
+                            color: _paginaActual == index
+                                ? Colors.white
+                                : Colors.white38,
                             borderRadius: BorderRadius.circular(10),
                           ),
                         ),
@@ -763,18 +829,21 @@ class _BannerAnimadoEleganteState extends State<_BannerAnimadoElegante> {
 
   Future<void> _abrirCalzadoDeOferta(Map promo) async {
     final productoId = promo['producto_id']?.toString();
-    if (productoId == null || productoId.isEmpty) {
-      _mostrarError('Esta oferta no tiene un calzado asociado.');
-      return;
-    }
+    final tipoCalzado = promo['tipo_calzado']?.toString().trim();
 
     try {
       final productos = await widget.productosFuture;
-      final indice = productos.indexWhere(
-        (producto) => producto.id == productoId,
-      );
+      final indice = productos.indexWhere((producto) {
+        if (productoId != null && productoId.isNotEmpty) {
+          return producto.id == productoId;
+        }
+        return tipoCalzado != null &&
+            tipoCalzado.isNotEmpty &&
+            producto.tipoCalzado?.trim().toLowerCase() ==
+                tipoCalzado.toLowerCase();
+      });
       if (indice < 0) {
-        _mostrarError('No se encontró el calzado de esta oferta.');
+        _mostrarError('No se encontró calzado disponible para esta oferta.');
         return;
       }
 
@@ -815,7 +884,10 @@ class _BannerAnimadoEleganteState extends State<_BannerAnimadoElegante> {
       alignment: Alignment.center,
       child: Text(
         mensaje,
-        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+        style: const TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     ),
   );
@@ -835,12 +907,20 @@ class _Circ extends StatelessWidget {
   final IconData icono;
   final Color bg, fg;
   final double size;
-  const _Circ(this.icono, {required this.size, required this.bg, required this.fg});
+  const _Circ(
+    this.icono, {
+    required this.size,
+    required this.bg,
+    required this.fg,
+  });
   @override
   Widget build(BuildContext context) => Container(
     width: size,
     height: size,
-    decoration: const BoxDecoration(color: ColoresApp.surface, shape: BoxShape.circle),
+    decoration: const BoxDecoration(
+      color: ColoresApp.surface,
+      shape: BoxShape.circle,
+    ),
     child: Icon(icono, size: size * 0.5, color: ColoresApp.primary),
   );
 }
@@ -865,7 +945,11 @@ class _Cat extends StatelessWidget {
         const Spacer(),
         Text(
           titulo,
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: ColoresApp.primary),
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: ColoresApp.primary,
+          ),
         ),
         Text(
           subtitulo,
@@ -1064,9 +1148,7 @@ class _PosicionFlotanteAsistente extends FloatingActionButtonLocation {
   Offset getOffset(ScaffoldPrelayoutGeometry scaffoldGeometry) {
     final posicion = this.posicion;
     if (posicion == null) {
-      return FloatingActionButtonLocation.endFloat.getOffset(
-        scaffoldGeometry,
-      );
+      return FloatingActionButtonLocation.endFloat.getOffset(scaffoldGeometry);
     }
 
     final anchoDisponible =

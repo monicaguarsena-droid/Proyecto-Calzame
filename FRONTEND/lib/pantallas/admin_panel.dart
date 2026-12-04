@@ -31,8 +31,10 @@ class AdminPanel extends StatefulWidget {
   State<AdminPanel> createState() => _AdminPanelState();
 }
 
-class _AdminPanelState extends State<AdminPanel> {
+class _AdminPanelState extends State<AdminPanel> with WidgetsBindingObserver {
   int _currentIndex = 0;
+  String _adminNombre = 'Administrador';
+  String _adminCorreo = '';
 
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
@@ -51,8 +53,33 @@ class _AdminPanelState extends State<AdminPanel> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _resumenFuture = _reporteService.obtenerResumen();
     _inicializarNotificacionesFCM();
+    _cargarDatosAdministrador();
+  }
+
+  Future<void> _cargarDatosAdministrador() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+
+    final nombreGuardado = (prefs.getString('user_name') ?? '').trim();
+    final correoGuardado = (prefs.getString('user_email') ?? '').trim();
+    setState(() {
+      _adminNombre = nombreGuardado.isNotEmpty
+          ? nombreGuardado
+          : (prefs.getString('nombre') ?? 'Administrador').trim();
+      _adminCorreo = correoGuardado.isNotEmpty
+          ? correoGuardado
+          : (prefs.getString('email') ?? '').trim();
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      _actualizarResumen();
+    }
   }
 
   Future<void> _abrirPantallaYActualizar(Widget pantalla) async {
@@ -117,12 +144,18 @@ class _AdminPanelState extends State<AdminPanel> {
       backgroundColor: _backgroundColor,
 
       drawer: AdminDrawer(
-        adminName: 'Mónica Molina',
-        adminEmail: 'monicaguarsena@gmail.com',
+        adminName: _adminNombre,
+        adminEmail: _adminCorreo,
       ),
 
       body: _paginas[_currentIndex],
     );
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   Widget _buildInicioAdmin() {

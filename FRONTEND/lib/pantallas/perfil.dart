@@ -903,6 +903,10 @@ class _HistorialPedidosSheetState extends State<_HistorialPedidosSheet> {
 
   Color _colorEstado(String estado) {
     switch (estado) {
+      case 'Pago recibido':
+        return Colors.green;
+      case 'Pago no recibido':
+        return Colors.red;
       case 'Listo para recoger':
         return Colors.blue;
       case 'Entregado':

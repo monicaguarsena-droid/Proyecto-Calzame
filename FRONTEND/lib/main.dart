@@ -8,9 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await NotificacionesApp.inicializar();
 
   await Supabase.initialize(
@@ -19,6 +17,9 @@ void main() async {
   );
 
   runApp(const MyApp());
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    NotificacionesApp.procesarNotificacionPendiente();
+  });
 }
 
 class MyApp extends StatelessWidget {
@@ -26,8 +27,10 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const MaterialApp(
+    return MaterialApp(
       debugShowCheckedModeBanner: false,
+      navigatorKey: NotificacionesApp.navigatorKey,
+      scaffoldMessengerKey: NotificacionesApp.scaffoldMessengerKey,
       home: PantallaInicio(),
     );
   }

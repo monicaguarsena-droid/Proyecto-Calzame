@@ -11,17 +11,24 @@ export const OfertaModel = {
         return data;
     },
 
-    async getActivasPorProductos(productoIds) {
-        if (productoIds.length === 0) return [];
-
+    async getActivasPorProductos(productos) {
+        if (productos.length === 0) return [];
         const { data, error } = await supabase
             .from('ofertas')
-            .select('producto_id, descuento')
-            .eq('estado', 'Activo')
-            .in('producto_id', productoIds);
+            .select('producto_id, tipo_calzado, descuento')
+            .eq('estado', 'Activo');
 
         if (error) throw error;
-        return data ?? [];
+        const productoIds = new Set(productos.map((producto) => String(producto.id)));
+        const tiposCalzado = new Set(
+            productos
+                .map((producto) => String(producto.TipoCalzado ?? '').trim().toLowerCase())
+                .filter(Boolean)
+        );
+        return (data ?? []).filter((oferta) =>
+            productoIds.has(String(oferta.producto_id)) ||
+            tiposCalzado.has(String(oferta.tipo_calzado ?? '').trim().toLowerCase())
+        );
     },
 
     async create(ofertaData) {

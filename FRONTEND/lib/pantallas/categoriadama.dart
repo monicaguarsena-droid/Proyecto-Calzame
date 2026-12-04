@@ -297,6 +297,7 @@ class _CategoriaDamaState extends State<CategoriaDama> {
                     precioStr: precio,
                     talla: 'Única',
                     color: 'Único',
+                    producto: item,
                   );
 
                   if (!context.mounted) return;

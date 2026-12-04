@@ -307,6 +307,7 @@ class _CategoriaCaballeroState extends State<CategoriaCaballero> {
                     titulo: titulo,
                     subtitulo: subtitulo,
                     precioStr: precio,
+                    producto: item,
                   );
                 } catch (error) {
                   if (!context.mounted) return;

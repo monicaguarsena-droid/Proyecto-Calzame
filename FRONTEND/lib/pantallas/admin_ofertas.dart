@@ -67,7 +67,9 @@ class AdminOfertasPageState extends State<AdminOfertasPage> {
     try {
       await ofertas;
     } catch (error) {
-      debugPrint('No se pudieron actualizar las ofertas administrativas: $error');
+      debugPrint(
+        'No se pudieron actualizar las ofertas administrativas: $error',
+      );
     }
   }
 
@@ -92,13 +94,32 @@ class AdminOfertasPageState extends State<AdminOfertasPage> {
     }
 
     final titulo = TextEditingController(text: oferta?['titulo']?.toString());
-    final descuento = TextEditingController(text: oferta?['descuento']?.toString());
-    final descripcion = TextEditingController(text: oferta?['descripcion']?.toString());
+    final descuento = TextEditingController(
+      text: oferta?['descuento']?.toString(),
+    );
+    final descripcion = TextEditingController(
+      text: oferta?['descripcion']?.toString(),
+    );
     final tag = TextEditingController(text: oferta?['tag']?.toString());
     final productoIdActual = oferta?['producto_id']?.toString();
+    final tiposCalzado =
+        productos
+            .map((producto) => (producto.tipoCalzado ?? '').trim())
+            .where((tipo) => tipo.isNotEmpty)
+            .toSet()
+            .toList()
+          ..sort();
+    final tipoCalzadoActual = oferta?['tipo_calzado']?.toString();
+    String tipoObjetivo =
+        tipoCalzadoActual != null && tipoCalzadoActual.trim().isNotEmpty
+        ? 'tipo_calzado'
+        : 'producto';
     String? productoSeleccionado =
         productos.any((producto) => producto.id == productoIdActual)
         ? productoIdActual
+        : null;
+    String? tipoCalzadoSeleccionado = tiposCalzado.contains(tipoCalzadoActual)
+        ? tipoCalzadoActual
         : null;
 
     File? imagen;
@@ -160,41 +181,99 @@ class AdminOfertasPageState extends State<AdminOfertasPage> {
                   _campo(titulo, 'Título de la oferta', obligatorio: true),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
-                    initialValue: productoSeleccionado,
+                    key: const ValueKey('tipo-objetivo-oferta'),
+                    initialValue: tipoObjetivo,
                     isExpanded: true,
                     decoration: const InputDecoration(
-                      labelText: 'Calzado con descuento',
+                      labelText: 'Aplicar oferta a',
                       border: OutlineInputBorder(),
                     ),
-                    items: productos
-                        .map(
-                          (producto) => DropdownMenuItem(
-                            value: producto.id,
-                            child: Text(
-                              producto.nombre,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        )
-                        .toList(),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'producto',
+                        child: Text('Un solo producto'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'tipo_calzado',
+                        child: Text('Tipo de calzado'),
+                      ),
+                    ],
                     onChanged: (value) {
-                      if (modalContext.mounted) {
-                        setModalState(() => productoSeleccionado = value);
-                      }
+                      if (value == null || !modalContext.mounted) return;
+                      setModalState(() {
+                        tipoObjetivo = value;
+                        productoSeleccionado = null;
+                        tipoCalzadoSeleccionado = null;
+                      });
                     },
-                    validator: (value) => value == null || value.isEmpty
-                        ? 'Selecciona el calzado de esta oferta'
-                        : null,
                   ),
                   const SizedBox(height: 10),
+                  if (tipoObjetivo == 'producto')
+                    DropdownButtonFormField<String>(
+                      key: const ValueKey('producto-oferta'),
+                      initialValue: productoSeleccionado,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Calzado con descuento',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: productos
+                          .map(
+                            (producto) => DropdownMenuItem(
+                              value: producto.id,
+                              child: Text(
+                                producto.nombre,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (value) {
+                        if (modalContext.mounted) {
+                          setModalState(() => productoSeleccionado = value);
+                        }
+                      },
+                      validator: (value) =>
+                          tipoObjetivo == 'producto' &&
+                              (value == null || value.isEmpty)
+                          ? 'Selecciona el calzado de esta oferta'
+                          : null,
+                    )
+                  else
+                    DropdownButtonFormField<String>(
+                      key: const ValueKey('tipo-calzado-oferta'),
+                      initialValue: tipoCalzadoSeleccionado,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Tipo de calzado en oferta',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: tiposCalzado
+                          .map(
+                            (tipo) => DropdownMenuItem(
+                              value: tipo,
+                              child: Text(tipo),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (value) {
+                        if (modalContext.mounted) {
+                          setModalState(() => tipoCalzadoSeleccionado = value);
+                        }
+                      },
+                      validator: (value) =>
+                          tipoObjetivo == 'tipo_calzado' &&
+                              (value == null || value.isEmpty)
+                          ? 'Selecciona el tipo de calzado de esta oferta'
+                          : null,
+                    ),
+                  const SizedBox(height: 10),
                   _campo(
-                    descuento, 
-                    'Descuento % (Ej. 20)', 
+                    descuento,
+                    'Descuento % (Ej. 20)',
                     keyboardType: TextInputType.number,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.digitsOnly,
-                    ],
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     validator: (value) {
                       if (value == null || value.trim().isEmpty) {
                         return 'Ingresa el descuento';
@@ -222,8 +301,6 @@ class AdminOfertasPageState extends State<AdminOfertasPage> {
                                 setModalState(() {});
                                 return;
                               }
-                              final productoId = productoSeleccionado;
-                              if (productoId == null) return;
 
                               if (modalContext.mounted) {
                                 setModalState(() {
@@ -238,7 +315,14 @@ class AdminOfertasPageState extends State<AdminOfertasPage> {
                                   campos: {
                                     'titulo': titulo.text.trim(),
                                     'descuento': descuento.text.trim(),
-                                    'producto_id': productoId,
+                                    'tipo_objetivo': tipoObjetivo,
+                                    'producto_id': tipoObjetivo == 'producto'
+                                        ? productoSeleccionado
+                                        : '',
+                                    'tipo_calzado':
+                                        tipoObjetivo == 'tipo_calzado'
+                                        ? tipoCalzadoSeleccionado
+                                        : '',
                                     'tag': tag.text.trim().isEmpty
                                         ? 'OFERTA'
                                         : tag.text.trim(),
@@ -253,7 +337,9 @@ class AdminOfertasPageState extends State<AdminOfertasPage> {
                                   _cargarOfertas();
                                 });
                                 _mostrarMensaje(
-                                  oferta == null ? 'Oferta guardada.' : 'Oferta actualizada.',
+                                  oferta == null
+                                      ? 'Oferta guardada.'
+                                      : 'Oferta actualizada.',
                                 );
                               } catch (error) {
                                 if (modalContext.mounted) {
@@ -277,7 +363,11 @@ class AdminOfertasPageState extends State<AdminOfertasPage> {
                                 strokeWidth: 2,
                               ),
                             )
-                          : Text(oferta == null ? 'Guardar oferta' : 'Guardar cambios'),
+                          : Text(
+                              oferta == null
+                                  ? 'Guardar oferta'
+                                  : 'Guardar cambios',
+                            ),
                     ),
                   ),
                 ],
@@ -314,12 +404,18 @@ class AdminOfertasPageState extends State<AdminOfertasPage> {
                   ),
                 ),
                 ListTile(
-                  leading: const Icon(Icons.photo_library_outlined, color: ColoresApp.primary),
+                  leading: const Icon(
+                    Icons.photo_library_outlined,
+                    color: ColoresApp.primary,
+                  ),
                   title: const Text('Elegir de la galería'),
                   onTap: () => Navigator.pop(sheetContext, ImageSource.gallery),
                 ),
                 ListTile(
-                  leading: const Icon(Icons.camera_alt_outlined, color: ColoresApp.primary),
+                  leading: const Icon(
+                    Icons.camera_alt_outlined,
+                    color: ColoresApp.primary,
+                  ),
                   title: const Text('Tomar con la cámara'),
                   onTap: () => Navigator.pop(sheetContext, ImageSource.camera),
                 ),
@@ -360,26 +456,30 @@ class AdminOfertasPageState extends State<AdminOfertasPage> {
         child: imagen != null
             ? Image.file(imagen, fit: BoxFit.cover)
             : imagenActual != null && imagenActual.isNotEmpty
-                ? Image.network(
-                    imagenActual,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => _placeholderImagen(),
-                  )
-                : _placeholderImagen(),
+            ? Image.network(
+                imagenActual,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => _placeholderImagen(),
+              )
+            : _placeholderImagen(),
       ),
     );
   }
 
   Widget _placeholderImagen() => const Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.add_photo_alternate_outlined, size: 30, color: ColoresApp.primary),
-            SizedBox(height: 6),
-            Text('Seleccionar foto de la oferta'),
-          ],
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          Icons.add_photo_alternate_outlined,
+          size: 30,
+          color: ColoresApp.primary,
         ),
-      );
+        SizedBox(height: 6),
+        Text('Seleccionar foto de la oferta'),
+      ],
+    ),
+  );
 
   Widget _campo(
     TextEditingController controller,
@@ -390,32 +490,30 @@ class AdminOfertasPageState extends State<AdminOfertasPage> {
     List<TextInputFormatter>? inputFormatters,
     String? Function(String?)? validator,
     String? suffixText,
-  }) =>
-      TextFormField(
-        controller: controller,
-        maxLines: maxLines,
-        keyboardType: keyboardType,
-        inputFormatters: inputFormatters,
-        decoration: InputDecoration(
-          labelText: etiqueta,
-          border: const OutlineInputBorder(),
-          suffixText: suffixText,
-        ),
-        validator: validator ??
-            (value) {
-              if (obligatorio && (value == null || value.trim().isEmpty)) {
-                return 'Este campo es obligatorio';
-              }
-              return null;
-            },
-      );
+  }) => TextFormField(
+    controller: controller,
+    maxLines: maxLines,
+    keyboardType: keyboardType,
+    inputFormatters: inputFormatters,
+    decoration: InputDecoration(
+      labelText: etiqueta,
+      border: const OutlineInputBorder(),
+      suffixText: suffixText,
+    ),
+    validator:
+        validator ??
+        (value) {
+          if (obligatorio && (value == null || value.trim().isEmpty)) {
+            return 'Este campo es obligatorio';
+          }
+          return null;
+        },
+  );
 
   void _eliminarOferta(Map<String, dynamic> oferta) {
     () async {
       try {
-        await OfertasService.eliminar(
-          id: oferta['id'].toString(),
-        );
+        await OfertasService.eliminar(id: oferta['id'].toString());
         if (!mounted) return;
         setState(() {
           _cargarOfertas();
@@ -472,7 +570,9 @@ class AdminOfertasPageState extends State<AdminOfertasPage> {
               return const Center(child: CircularProgressIndicator());
             }
             if (snapshot.hasError) {
-              return Text('No se pudieron cargar las ofertas: ${snapshot.error}');
+              return Text(
+                'No se pudieron cargar las ofertas: ${snapshot.error}',
+              );
             }
             final ofertas = snapshot.data ?? [];
             if (ofertas.isEmpty) {
@@ -527,11 +627,26 @@ class AdminOfertasPageState extends State<AdminOfertasPage> {
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
+                            Text(
+                              oferta['tipo_calzado']
+                                          ?.toString()
+                                          .trim()
+                                          .isNotEmpty ==
+                                      true
+                                  ? 'Tipo de calzado: ${oferta['tipo_calzado']}'
+                                  : 'Producto individual',
+                              style: const TextStyle(
+                                color: ColoresApp.textSecondary,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                             Text(oferta['descripcion']?.toString() ?? ''),
                             Row(
                               children: [
                                 TextButton.icon(
-                                  onPressed: () => _editarOferta(oferta: oferta),
+                                  onPressed: () =>
+                                      _editarOferta(oferta: oferta),
                                   icon: const Icon(Icons.edit_outlined),
                                   label: const Text('Editar'),
                                 ),

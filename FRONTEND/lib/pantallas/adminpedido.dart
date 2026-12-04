@@ -125,6 +125,10 @@ class _PedidosAdminState extends State<PedidosAdmin> {
 
   Color _colorEstado(String estado) {
     switch (estado) {
+      case 'Pago recibido':
+        return Colors.green;
+      case 'Pago no recibido':
+        return Colors.red;
       case 'Listo para recoger':
         return Colors.blue;
       case 'Entregado':

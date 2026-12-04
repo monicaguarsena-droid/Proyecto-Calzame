@@ -12,6 +12,60 @@ import { supabase } from '../config/supabase.js';
 const usuarioCarritoId = (req) =>
     req.usuario?.id ?? req.usuario?.userId ?? req.usuario?.usuario_id;
 
+const validarStockDisponible = async ({ usuarioId, productoId, cantidad, itemId }) => {
+    const { data: carrito, error: errorCarrito } =
+        await obtenerCarritoPorUsuario(usuarioId);
+    if (errorCarrito) {
+        return { error: 'Error al consultar el carrito', detalle: errorCarrito.message, status: 500 };
+    }
+
+    const itemActual = itemId === undefined
+        ? null
+        : carrito?.find((item) => String(item.id) === String(itemId));
+    if (itemId !== undefined && !itemActual) {
+        return { error: 'No se encontró el producto en el carrito', status: 404 };
+    }
+    const esAumento = itemId === undefined || cantidad > Number(itemActual.cantidad);
+
+    const idProducto = productoId ?? itemActual.producto_id;
+    const { data: producto, error: errorProducto } = await supabase
+        .from('Productos')
+        .select('Precio, Stock')
+        .eq('id', idProducto)
+        .maybeSingle();
+    if (errorProducto) {
+        return { error: 'Error al consultar el producto', detalle: errorProducto.message, status: 500 };
+    }
+    if (!producto) {
+        return { error: 'No se encontró el producto seleccionado', status: 404 };
+    }
+
+    const cantidadEnCarrito = (carrito ?? []).reduce((total, item) => {
+        if (
+            String(item.producto_id) !== String(idProducto) ||
+            (itemId !== undefined && String(item.id) === String(itemId))
+        ) {
+            return total;
+        }
+        return total + Number(item.cantidad);
+    }, 0);
+    const stock = Number(producto.Stock) || 0;
+    if (stock <= 0 && esAumento) {
+        return { error: 'Este producto está agotado.', status: 409 };
+    }
+    if (cantidadEnCarrito + cantidad > stock && esAumento) {
+        const disponible = Math.max(0, stock - cantidadEnCarrito);
+        return {
+            error: disponible > 0
+                ? `Solo quedan ${disponible} pares disponibles.`
+                : 'Ya agregaste al carrito todo el stock disponible.',
+            status: 409
+        };
+    }
+
+    return { producto };
+};
+
 export const postItemCarrito = async (req, res) => {
     try {
         const { producto_id, cantidad = 1, talla = 'Única', color = 'Único' } = req.body;
@@ -28,21 +82,23 @@ export const postItemCarrito = async (req, res) => {
             return res.status(401).json({ error: 'No se pudo identificar al usuario desde el token' });
         }
 
-        const { data: producto, error: errorProducto } = await supabase
-            .from('Productos')
-            .select('Precio')
-            .eq('id', productoIdNumero)
-            .single();
-        if (errorProducto || !producto) {
-            console.error('❌ Carrito: producto no encontrado', productoIdNumero, errorProducto);
-            return res.status(404).json({ error: 'No se encontró el producto seleccionado' });
+        const validacionStock = await validarStockDisponible({
+            usuarioId,
+            productoId: productoIdNumero,
+            cantidad: cantidadNumero
+        });
+        if (validacionStock.error) {
+            return res.status(validacionStock.status).json({
+                error: validacionStock.error,
+                ...(validacionStock.detalle ? { detalle: validacionStock.detalle } : {})
+            });
         }
 
         const { data, error, actualizado } = await agregarAlCarrito({
             usuario_id: usuarioId,
             producto_id: productoIdNumero,
             cantidad: cantidadNumero,
-            precio: Number(producto.Precio),
+            precio: Number(validacionStock.producto.Precio),
             talla,
             color
         });
@@ -80,9 +136,21 @@ export const putItemCarrito = async (req, res) => {
         if (!Number.isInteger(cantidad) || cantidad < 1) {
             return res.status(400).json({ error: 'La cantidad debe ser un entero mayor que cero' });
         }
+        const usuarioId = usuarioCarritoId(req);
+        const validacionStock = await validarStockDisponible({
+            usuarioId,
+            cantidad,
+            itemId: req.params.id
+        });
+        if (validacionStock.error) {
+            return res.status(validacionStock.status).json({
+                error: validacionStock.error,
+                ...(validacionStock.detalle ? { detalle: validacionStock.detalle } : {})
+            });
+        }
         const { data, error } = await actualizarCantidadCarrito(
             req.params.id,
-            usuarioCarritoId(req),
+            usuarioId,
             cantidad
         );
         if (error) {

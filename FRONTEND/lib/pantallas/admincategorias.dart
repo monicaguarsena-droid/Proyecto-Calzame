@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:frontend/cors/colores.dart'; 
 import 'package:frontend/pantallas/admin_ofertas.dart';
 import 'package:frontend/pantallas/adminagregarcategoria.dart';
+import 'package:frontend/models/productoModel.dart';
 import 'package:frontend/servicios/categorias_service.dart';
+import 'package:frontend/servicios/producto_service.dart';
 
 class AdminCategorias extends StatefulWidget {
   const AdminCategorias({super.key});
@@ -16,7 +18,9 @@ class _AdminCategoriasState extends State<AdminCategorias> {
   final _ofertasKey = GlobalKey<AdminOfertasPageState>();
 
   List<dynamic> _categorias = [];
+  List<ProductoModel> _productos = [];
   bool _isLoadingList = false;
+  String? _errorProductos;
 
   Future<void> _actualizarDatos() async {
     if (_tabIndex == 0) {
@@ -55,11 +59,29 @@ class _AdminCategoriasState extends State<AdminCategorias> {
     setState(() => _isLoadingList = true);
     try {
       final resultado = await CategoriaService.listar();
+      List<ProductoModel> productos = [];
+      String? errorProductos;
+      try {
+        productos = await ProductoService().obtenerProductos();
+      } catch (error) {
+        errorProductos = error.toString().replaceFirst('Exception: ', '');
+      }
+
       if (!mounted) return;
       setState(() {
         _categorias = resultado;
+        _productos = productos;
+        _errorProductos = errorProductos;
         _isLoadingList = false;
       });
+      if (errorProductos != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('No se pudieron cargar los productos: $errorProductos'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() => _isLoadingList = false);
@@ -69,77 +91,190 @@ class _AdminCategoriasState extends State<AdminCategorias> {
     }
   }
 
+  String _normalizarTipo(String texto) {
+    const mapa = {
+      'á': 'a',
+      'é': 'e',
+      'í': 'i',
+      'ó': 'o',
+      'ú': 'u',
+      'ü': 'u',
+      'ñ': 'n',
+    };
+    var resultado = texto.trim().toLowerCase();
+    mapa.forEach((caracter, reemplazo) {
+      resultado = resultado.replaceAll(caracter, reemplazo);
+    });
+    return resultado.replaceAll(RegExp(r'\s+'), ' ');
+  }
+
+  List<ProductoModel> _productosDelTipo(Map<String, dynamic> categoria) {
+    final tipo = _normalizarTipo((categoria['nombre'] ?? '').toString());
+    return _productos
+        .where(
+          (producto) =>
+              _normalizarTipo(producto.tipoCalzado ?? '') == tipo,
+        )
+        .toList();
+  }
+
+  String _textoCantidadProductos(Map<String, dynamic> categoria) {
+    if (_errorProductos != null) return 'Productos no disponibles';
+    final cantidad = _productosDelTipo(categoria).length;
+    return '$cantidad ${cantidad == 1 ? 'producto' : 'productos'}';
+  }
+
+  String _formatearPrecio(double valor) {
+    final entero = valor.toStringAsFixed(0).replaceAllMapped(
+      RegExp(r'\B(?=(\d{3})+(?!\d))'),
+      (_) => '.',
+    );
+    return '\$$entero COP';
+  }
+
+  Widget _itemProducto(ProductoModel producto) {
+    final imagen = producto.imagenPrincipal;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child: imagen.isEmpty
+            ? Container(
+                width: 52,
+                height: 52,
+                color: ColoresApp.surfaceVariant,
+                child: const Icon(
+                  Icons.shopping_bag_outlined,
+                  color: ColoresApp.primary,
+                ),
+              )
+            : Image.network(
+                imagen,
+                width: 52,
+                height: 52,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => Container(
+                  width: 52,
+                  height: 52,
+                  color: ColoresApp.surfaceVariant,
+                  child: const Icon(
+                    Icons.image_not_supported_outlined,
+                    color: ColoresApp.primary,
+                  ),
+                ),
+              ),
+      ),
+      title: Text(
+        producto.nombre,
+        style: const TextStyle(fontWeight: FontWeight.w600),
+      ),
+      subtitle: Text(
+        '${_formatearPrecio(producto.precio)} · Stock: ${producto.stock}',
+      ),
+    );
+  }
+
   // Modal para ver los detalles de la categoría creada
   void _mostrarDetalles(Map<String, dynamic> cat) {
+    final productos = _productosDelTipo(cat);
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.white,
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (BuildContext context) {
         return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(24.0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade300,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Text(
-                  cat['nombre'] ?? '',
-                  style: const TextStyle(
-                    color: ColoresApp.primary,
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                const Row(
-                  children: [
-                    Icon(Icons.inventory_2_outlined, color: ColoresApp.primary, size: 20),
-                    SizedBox(width: 8),
-                    Text(
-                      '0 productos activos',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.black87),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  cat['descripcion'] ?? 'Sin descripción disponible',
-                  style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
-                ),
-                const SizedBox(height: 24),
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: ColoresApp.primary,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
+          child: SizedBox(
+            height: MediaQuery.of(context).size.height * 0.75,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade300,
+                        borderRadius: BorderRadius.circular(2),
                       ),
-                      elevation: 0,
-                    ),
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text(
-                      'Cerrar',
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 20),
+                  Text(
+                    cat['nombre'] ?? '',
+                    style: const TextStyle(
+                      color: ColoresApp.primary,
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.inventory_2_outlined,
+                        color: ColoresApp.primary,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        _errorProductos == null
+                            ? '${productos.length} productos registrados'
+                            : 'No se pudieron cargar los productos',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                          color: Colors.black87,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    cat['descripcion'] ?? 'Sin descripción disponible',
+                    style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+                  ),
+                  const SizedBox(height: 12),
+                  if (_errorProductos != null)
+                    Text(
+                      'No se pudieron cargar los productos.\n$_errorProductos',
+                      style: TextStyle(color: Colors.grey.shade600),
+                    )
+                  else if (productos.isEmpty)
+                    Text(
+                      'No hay productos registrados para este tipo de calzado.',
+                      style: TextStyle(color: Colors.grey.shade600),
+                    )
+                  else
+                    ...productos.map(_itemProducto),
+                  const SizedBox(height: 24),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: ColoresApp.primary,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        elevation: 0,
+                      ),
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text(
+                        'Cerrar',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -413,7 +548,7 @@ class _AdminCategoriasState extends State<AdminCategorias> {
                                                       ),
                                                       const SizedBox(height: 4),
                                                       Text(
-                                                        '0 productos',
+                                                        _textoCantidadProductos(cat),
                                                         style: TextStyle(
                                                           color: Colors.grey.shade600,
                                                           fontSize: 12,

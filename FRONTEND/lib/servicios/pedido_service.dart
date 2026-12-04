@@ -108,6 +108,8 @@ class PedidosService {
   /// Estados que el administrador puede asignar (la tienda solo entrega en el local).
   static const List<String> estados = [
     'Pendiente',
+    'Pago recibido',
+    'Pago no recibido',
     'Listo para recoger',
     'Entregado',
     'Cancelado',

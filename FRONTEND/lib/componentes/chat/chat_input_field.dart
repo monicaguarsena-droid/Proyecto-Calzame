@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:frontend/cors/colores.dart';
 
 class ChatInputField extends StatelessWidget {
   final TextEditingController controller;
@@ -21,18 +22,21 @@ class ChatInputField extends StatelessWidget {
           Expanded(
             child: Container(
               decoration: BoxDecoration(
-                color: const Color(0xFFF5F5F5),
+                color: ColoresApp.surfaceVariant,
                 borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: Colors.black12),
+                border: Border.all(color: ColoresApp.border),
               ),
               child: TextField(
                 controller: controller,
                 enabled: !cargando,
                 decoration: const InputDecoration(
                   hintText: 'Pregunta por tallas, estilos, precios...',
-                  hintStyle: TextStyle(color: Colors.black38, fontSize: 13),
+                  hintStyle: TextStyle(color: ColoresApp.hint, fontSize: 13),
                   border: InputBorder.none,
-                  contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
                 ),
                 onSubmitted: (_) => onEnviar(),
               ),
@@ -42,7 +46,7 @@ class ChatInputField extends StatelessWidget {
           IconButton(
             onPressed: cargando ? null : onEnviar,
             style: IconButton.styleFrom(
-              backgroundColor: const Color(0xFFE91E63),
+              backgroundColor: ColoresApp.primary,
               foregroundColor: Colors.white,
               shape: const CircleBorder(),
             ),

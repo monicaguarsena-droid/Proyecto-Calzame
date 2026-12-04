@@ -3,7 +3,7 @@ import { parsearDescuento } from '../utils/descuentos.js';
 
 const responderErrorOferta = (res, error) => {
     const mensaje = error?.message ?? 'Error al guardar la oferta';
-    const campoSinMigrar = ['producto_id', 'tag'].some((campo) =>
+    const campoSinMigrar = ['producto_id', 'tipo_calzado', 'tag'].some((campo) =>
         mensaje.includes(campo)
     );
     if (
@@ -35,9 +35,22 @@ export const OfertaController = {
             if (!req.body.titulo?.trim()) {
                 return res.status(400).json({ message: 'El título es obligatorio' });
             }
-            const productoId = Number(req.body.producto_id);
-            if (!Number.isInteger(productoId) || productoId < 1) {
-                return res.status(400).json({ message: 'Selecciona un calzado para la oferta' });
+            const tipoObjetivo = req.body.tipo_objetivo ??
+                (req.body.tipo_calzado?.trim() ? 'tipo_calzado' : 'producto');
+            let productoId = null;
+            let tipoCalzado = null;
+            if (tipoObjetivo === 'tipo_calzado') {
+                tipoCalzado = req.body.tipo_calzado?.trim();
+                if (!tipoCalzado) {
+                    return res.status(400).json({ message: 'Selecciona el tipo de calzado para la oferta' });
+                }
+            } else if (tipoObjetivo === 'producto') {
+                productoId = Number(req.body.producto_id);
+                if (!Number.isInteger(productoId) || productoId < 1) {
+                    return res.status(400).json({ message: 'Selecciona un calzado para la oferta' });
+                }
+            } else {
+                return res.status(400).json({ message: 'El objetivo de la oferta no es válido' });
             }
             const descuento = parsearDescuento(req.body.descuento);
             if (descuento === null) {
@@ -47,6 +60,7 @@ export const OfertaController = {
             const oferta = await OfertaModel.create({
                 titulo: req.body.titulo.trim(),
                 producto_id: productoId,
+                tipo_calzado: tipoCalzado,
                 descuento: String(descuento),
                 tag: req.body.tag?.trim() || 'OFERTA',
                 descripcion: req.body.descripcion?.trim() ?? '',
@@ -74,12 +88,29 @@ export const OfertaController = {
                 }
                 cambios.descuento = String(descuento);
             }
-            if (req.body.producto_id !== undefined) {
-                const productoId = Number(req.body.producto_id);
-                if (!Number.isInteger(productoId) || productoId < 1) {
-                    return res.status(400).json({ message: 'Selecciona un calzado para la oferta' });
+            const recibioObjetivo = req.body.tipo_objetivo !== undefined ||
+                req.body.producto_id !== undefined ||
+                req.body.tipo_calzado !== undefined;
+            if (recibioObjetivo) {
+                const tipoObjetivo = req.body.tipo_objetivo ??
+                    (req.body.tipo_calzado?.trim() ? 'tipo_calzado' : 'producto');
+                if (tipoObjetivo === 'tipo_calzado') {
+                    const tipoCalzado = req.body.tipo_calzado?.trim();
+                    if (!tipoCalzado) {
+                        return res.status(400).json({ message: 'Selecciona el tipo de calzado para la oferta' });
+                    }
+                    cambios.producto_id = null;
+                    cambios.tipo_calzado = tipoCalzado;
+                } else if (tipoObjetivo === 'producto') {
+                    const productoId = Number(req.body.producto_id);
+                    if (!Number.isInteger(productoId) || productoId < 1) {
+                        return res.status(400).json({ message: 'Selecciona un calzado para la oferta' });
+                    }
+                    cambios.producto_id = productoId;
+                    cambios.tipo_calzado = null;
+                } else {
+                    return res.status(400).json({ message: 'El objetivo de la oferta no es válido' });
                 }
-                cambios.producto_id = productoId;
             }
             if (req.body.descripcion !== undefined) cambios.descripcion = req.body.descripcion.trim();
             

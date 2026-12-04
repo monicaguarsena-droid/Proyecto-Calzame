@@ -59,9 +59,8 @@ export const chatearConCalzame = async (req, res) => {
         const { data: ofertasActivas, error: errorOfertas } = productosDisponibles.length
             ? await supabase
                 .from('ofertas')
-                .select('producto_id, titulo, descuento, tag')
+                .select('producto_id, tipo_calzado, titulo, descuento, tag')
                 .eq('estado', 'Activo')
-                .in('producto_id', productosDisponibles.map((producto) => producto.id))
             : { data: [], error: null };
 
         if (errorOfertas) {
@@ -72,12 +71,16 @@ export const chatearConCalzame = async (req, res) => {
             });
         }
 
-        const ofertasPorProducto = new Map(
-            (ofertasActivas || []).map((oferta) => [String(oferta.producto_id), oferta])
-        );
         const catalogoTexto = productosDisponibles.length
             ? productosDisponibles.map((producto) => {
-                const oferta = ofertasPorProducto.get(String(producto.id));
+                const tipoCalzado = String(producto.TipoCalzado || '').trim().toLowerCase();
+                const oferta = (ofertasActivas || [])
+                    .filter((candidata) =>
+                        String(candidata.producto_id) === String(producto.id) ||
+                        (tipoCalzado &&
+                            String(candidata.tipo_calzado || '').trim().toLowerCase() === tipoCalzado)
+                    )
+                    .sort((a, b) => parseFloat(b.descuento) - parseFloat(a.descuento))[0];
                 const precio = Number(producto.Precio);
                 const imagen = producto.Imagen || producto.Imagenes?.[0];
                 const ofertaTexto = oferta

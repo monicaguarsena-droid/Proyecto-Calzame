@@ -405,6 +405,33 @@ class _DetalleProductoScreenState extends State<DetalleProductoScreen> {
                       ),
                     ],
                     const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Icon(
+                          producto.stock > 0
+                              ? Icons.inventory_2_outlined
+                              : Icons.remove_shopping_cart_outlined,
+                          size: 18,
+                          color: producto.stock > 0
+                              ? ColoresApp.success
+                              : ColoresApp.error,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          producto.stock > 0
+                              ? 'Disponible: ${producto.stock} pares'
+                              : 'Agotado',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: producto.stock > 0
+                                ? ColoresApp.success
+                                : ColoresApp.error,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
 
                     // Descripción
                     const Text(
@@ -463,11 +490,17 @@ class _DetalleProductoScreenState extends State<DetalleProductoScreen> {
                 width: double.infinity,
                 height: 52,
                 child: ElevatedButton(
-                  onPressed: _agregandoAlCarrito ? null : _agregarAlCarrito,
+                  onPressed: _agregandoAlCarrito || producto.stock <= 0
+                      ? null
+                      : _agregarAlCarrito,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: ColoresApp.primary,
+                    backgroundColor: producto.stock > 0
+                        ? ColoresApp.primary
+                        : Colors.grey,
                     foregroundColor: Colors.white,
-                    disabledBackgroundColor: ColoresApp.primary,
+                    disabledBackgroundColor: producto.stock > 0
+                        ? ColoresApp.primary
+                        : Colors.grey,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -481,9 +514,9 @@ class _DetalleProductoScreenState extends State<DetalleProductoScreen> {
                             color: Colors.white,
                           ),
                         )
-                      : const Text(
-                          'Agregar al carrito',
-                          style: TextStyle(
+                      : Text(
+                          producto.stock > 0 ? 'Agregar al carrito' : 'Agotado',
+                          style: const TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w700,
                           ),

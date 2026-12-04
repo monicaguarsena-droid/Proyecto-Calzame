@@ -79,7 +79,7 @@ class AdminDrawer extends StatelessWidget {
   Widget build(BuildContext context) {
     final String inicial = adminName.isNotEmpty
         ? adminName[0].toUpperCase()
-        : 'M';
+        : 'A';
 
     return Drawer(
       backgroundColor: ColoresApp.background,
@@ -105,7 +105,7 @@ class AdminDrawer extends StatelessWidget {
                     ),
                   ),
                   accountName: Text(
-                    adminName.isNotEmpty ? adminName : 'Mónica Molina',
+                    adminName.isNotEmpty ? adminName : 'Administrador',
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 16,
@@ -115,7 +115,7 @@ class AdminDrawer extends StatelessWidget {
                   accountEmail: Text(
                     adminEmail.isNotEmpty
                         ? adminEmail
-                        : 'monicaguarsena@gmail.com',
+                        : 'Correo no disponible',
                     style: const TextStyle(color: Colors.white70, fontSize: 12),
                   ),
                 ),

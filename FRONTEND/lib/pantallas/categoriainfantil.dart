@@ -308,6 +308,7 @@ class _CategoriaInfantilState extends State<CategoriaInfantil> {
                     titulo: titulo,
                     subtitulo: subtitulo,
                     precioStr: precio,
+                    producto: item,
                   );
                 } catch (error) {
                   if (!context.mounted) return;

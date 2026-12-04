@@ -51,7 +51,7 @@ export const obtenerUsuariosPorCedulas = async (cedulas) => {
 export const obtenerProductosPorIds = async (ids) => {
     const { data, error } = await supabase
         .from('Productos')
-        .select('id, Nombre, Precio, Imagen, Colores')
+        .select('id, Nombre, TipoCalzado, Precio, Imagen, Colores')
         .in('id', ids);
     return { data, error };
 };

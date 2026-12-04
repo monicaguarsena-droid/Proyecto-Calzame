@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:frontend/cors/colores.dart';
 
 class ChatBurbuja extends StatelessWidget {
   final String texto;
@@ -26,14 +27,14 @@ class ChatBurbuja extends StatelessWidget {
         .map((fila) => fila.length)
         .reduce((a, b) => a > b ? a : b);
     return Table(
-      border: TableBorder.all(color: const Color(0xFFE8C9D1)),
+      border: TableBorder.all(color: ColoresApp.border),
       columnWidths: cantidadColumnas == 2
           ? const {0: FlexColumnWidth(0.9), 1: FlexColumnWidth(1.7)}
           : null,
       children: filas.asMap().entries.map((entrada) {
         return TableRow(
           decoration: entrada.key == 0
-              ? const BoxDecoration(color: Color(0xFFF8DDE5))
+              ? const BoxDecoration(color: ColoresApp.surfaceVariant)
               : null,
           children: List.generate(cantidadColumnas, (indice) {
             final valor = indice < entrada.value.length
@@ -83,7 +84,7 @@ class ChatBurbuja extends StatelessWidget {
       if (coincidencia == null) {
         contenido.add(
           Text(
-            linea,
+            esUsuario ? linea : linea.replaceAll('**', ''),
             style: TextStyle(color: colorTexto, fontSize: 14, height: 1.35),
           ),
         );
@@ -115,7 +116,9 @@ class ChatBurbuja extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorTexto = esUsuario ? Colors.white : Colors.black87;
+    final colorTexto = esUsuario
+        ? ColoresApp.textOnPrimary
+        : ColoresApp.textPrimary;
     return Align(
       alignment: esUsuario ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
@@ -125,7 +128,7 @@ class ChatBurbuja extends StatelessWidget {
           maxWidth: MediaQuery.of(context).size.width * 0.78,
         ),
         decoration: BoxDecoration(
-          color: esUsuario ? const Color(0xFFE91E63) : const Color(0xFFFFF1F4),
+          color: esUsuario ? ColoresApp.primary : ColoresApp.surfaceVariant,
           borderRadius: BorderRadius.only(
             topLeft: const Radius.circular(16),
             topRight: const Radius.circular(16),

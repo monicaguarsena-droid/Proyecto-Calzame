@@ -16,12 +16,13 @@ class _PantallaInicioState extends State<PantallaInicio> {
   final PageController _pageController = PageController();
   int _currentPage = 0;
   late Timer _timer;
+  bool _esAdministradorGuardado = false;
 
   @override
   void initState() {
     super.initState();
     _verificarSesionGuardada();
-    _timer = Timer.periodic(const Duration(seconds: 3), (Timer timer) {
+    _timer = Timer.periodic(const Duration(seconds: 5), (Timer timer) {
       if (_currentPage < 1) {
         _currentPage++;
       } else {
@@ -43,12 +44,21 @@ class _PantallaInicioState extends State<PantallaInicio> {
     if (token.isEmpty || !mounted) return;
 
     final rol = (prefs.getString('user_role') ?? '').trim().toLowerCase();
-    final esAdmin = rol == 'admin' || rol == 'administrador';
+    _esAdministradorGuardado = rol == 'admin' || rol == 'administrador';
 
+    await Future.delayed(const Duration(seconds: 5));
+    if (!mounted) return;
+
+    _navegarAlDestino();
+  }
+
+  void _navegarAlDestino() {
+    if (!mounted) return;
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
-        builder: (context) => esAdmin ? AdminPanel() : Home(),
+        builder: (context) =>
+            _esAdministradorGuardado ? const AdminPanel() : Home(),
       ),
     );
   }
@@ -74,7 +84,16 @@ class _PantallaInicioState extends State<PantallaInicio> {
               });
             },
             itemBuilder: (context, index) {
-              // En la segunda página (index == 1), muestra la imagen marypazz.jpg
+              // La primera página usa la imagen de la tienda.
+              if (index == 0) {
+                return Image.asset(
+                  'assets/img/splash_tienda.png',
+                  fit: BoxFit.cover,
+                  width: double.infinity,
+                  height: double.infinity,
+                );
+              }
+
               if (index == 1) {
                 return Image.asset(
                   'assets/img/marypazz.jpg',
@@ -83,17 +102,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
                   height: double.infinity,
                 );
               }
-
-              // En la primera página (index == 0), mantiene el degradado
-              return Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [Color(0xFF8A5962), Color(0xFF3E2723)],
-                  ),
-                ),
-              );
+              return const SizedBox.shrink();
             },
           ),
           Positioned.fill(
@@ -175,12 +184,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
                     width: double.infinity,
                     height: 52,
                     child: ElevatedButton(
-                      onPressed: () {
-                        Navigator.pushReplacement(
-                          context,
-                          MaterialPageRoute(builder: (context) => Home()),
-                        );
-                      },
+                      onPressed: _navegarAlDestino,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF4A1525),
                         foregroundColor: Colors.white,
